@@ -1,2 +1,206 @@
-hello
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>บันทึกเปิด-ปิดน้ำแปลงองุ่น</title>
+  <!-- LIFF SDK เวอร์ชัน 2 -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f8;
+      margin: 0;
+      padding: 16px;
+      color: #333;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      max-width: 480px;
+      margin: auto;
+    }
+    h2 { margin-top: 0; font-size: 20px; color: #1b5e20; text-align: center; }
+    .user-badge {
+      background: #e8f5e9;
+      color: #2e7d32;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    label { display: block; font-weight: bold; margin: 12px 0 6px; font-size: 14px; }
+    select, input[type="time"], textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    .duration-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: #fff8e1;
+      border-left: 4px solid #ffb300;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 20px;
+      background-color: #2e7d32;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { background-color: #9e9e9e; }
+  </style>
+</head>
+<body>
 
+<div class="card">
+  <h2>บันทึกเปิด-ปิดน้ำแปลงองุ่น</h2>
+  <div class="user-badge" id="userInfo">กำลังโหลดข้อมูลผู้ใช้ LINE...</div>
+
+  <form id="waterForm">
+    <label for="plot">เลือกแปลง</label>
+    <select id="plot" required>
+      <option value="">-- กรุณาเลือกแปลง --</option>
+      <option value="แปลง 1">แปลง 1</option>
+      <option value="แปลง 2">แปลง 2</option>
+      <option value="แปลง 3">แปลง 3</option>
+      <option value="แปลง 4">แปลง 4</option>
+      <option value="แปลงไฮโดรฯ">แปลงไฮโดรฯ</option>
+    </select>
+
+    <label for="startTime">เวลาเปิดน้ำ</label>
+    <input type="time" id="startTime" required>
+
+    <label for="endTime">เวลาปิดน้ำ</label>
+    <input type="time" id="endTime" required>
+
+    <div class="duration-box" id="durationDisplay">ระยะเวลา: 0 นาที</div>
+
+    <label for="note">หมายเหตุ (ถ้ามี)</label>
+    <textarea id="note" rows="2" placeholder="เช่น แรงดันตก, ใส่ปุ๋ยร่วมด้วย"></textarea>
+
+    <button type="submit" id="submitBtn">บันทึกและส่งสรุปเข้าไลน์</button>
+  </form>
+</div>
+
+<script>
+  // ====== แก้ไข 2 ค่านี้ ======
+  const LIFF_ID = 2013281096-OcIrAlA2;
+  const GAS_WEB_APP_URL = https://script.google.com/macros/s/AKfycbwPNgqiXITsOt8pnWquQeK6XYsNHDjjiuoLcQVihdZ9kA_qZJhCUMAUBzFHL7aVW9kN/exec;
+  // ===========================
+
+  let userName = "ไม่ทราบชื่อ";
+  let durationMinutes = 0;
+
+  // 1. เริ่มต้นการทำงาน LINE LIFF
+  async function main() {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) {
+        liff.login();
+        return;
+      }
+      const profile = await liff.getProfile();
+      userName = profile.displayName;
+      document.getElementById("userInfo").innerText = "ผู้บันทึก: " + userName;
+    } catch (err) {
+      document.getElementById("userInfo").innerText = "ไม่สามารถโหลดข้อมูล LINE ได้";
+      console.error(err);
+    }
+  }
+  main();
+
+  // 2. คำนวณนาทีอัตโนมัติเมื่อเลือกเวลาเปิด-ปิด
+  function calculateDuration() {
+    const start = document.getElementById("startTime").value;
+    const end = document.getElementById("endTime").value;
+    const display = document.getElementById("durationDisplay");
+
+    if (!start || !end) {
+      durationMinutes = 0;
+      display.innerText = "ระยะเวลา: 0 นาที";
+      return;
+    }
+
+    const [sh, sm] = start.split(":").map(Number);
+    const [eh, em] = end.split(":").map(Number);
+
+    let startTotal = sh * 60 + sm;
+    let endTotal = eh * 60 + em;
+
+    // กรณีเปิดข้ามเที่ยงคืน
+    if (endTotal < startTotal) {
+      endTotal += 24 * 60;
+    }
+
+    durationMinutes = endTotal - startTotal;
+    display.innerText = `ระยะเวลา: ${durationMinutes} นาที`;
+  }
+
+  document.getElementById("startTime").addEventListener("change", calculateDuration);
+  document.getElementById("endTime").addEventListener("change", calculateDuration);
+
+  // 3. ส่งข้อมูลเข้า Google Sheet และส่งข้อความสรุปเข้าห้องแชท LINE
+  document.getElementById("waterForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.innerText = "กำลังบันทึกข้อมูล...";
+
+    const plot = document.getElementById("plot").value;
+    const startTime = document.getElementById("startTime").value;
+    const endTime = document.getElementById("endTime").value;
+    const note = document.getElementById("note").value.trim();
+
+    const payload = {
+      plot,
+      startTime,
+      endTime,
+      duration: durationMinutes,
+      userName,
+      note
+    };
+
+    try {
+      // ส่งข้อมูลไปยัง Google Apps Script (ใช้ mode: no-cors เพื่อเลี่ยงติด CORS)
+      await fetch(GAS_WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      // ถ้าเปิดในห้องแชท LINE ให้ส่งข้อความสรุปเด้งกลับเข้าแชทอัตโนมัติ
+      if (liff.isInClient()) {
+        const msg = `รายงานเปิด-ปิดน้ำ\nแปลง: ${plot}\nเวลา: ${startTime} - ${endTime} น. (${durationMinutes} นาที)\nผู้บันทึก: ${userName}${note ? "\nหมายเหตุ: " + note : ""}`;
+        await liff.sendMessages([{ type: "text", text: msg }]);
+        liff.closeWindow();
+      } else {
+        alert("บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว!");
+        btn.disabled = false;
+        btn.innerText = "บันทึกและส่งสรุปเข้าไลน์";
+      }
+    } catch (err) {
+      alert("เกิดข้อผิดพลาดในการบันทึก: " + err.message);
+      btn.disabled = false;
+      btn.innerText = "บันทึกและส่งสรุปเข้าไลน์";
+    }
+  });
+</script>
+
+</body>
+</html>
