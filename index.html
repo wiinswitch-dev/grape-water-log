@@ -98,7 +98,7 @@
 </div>
 
 <script>
-  // ====== แก้ไข 2 ค่านี้ ======
+  // ====== ค่าที่คุณตั้งไว้ ======
   const LIFF_ID = "2013281096-OcIrAlA2";
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwPNgqiXITsOt8pnWquQeK6XYsNHDjjiuoLcQVihdZ9kA_qZJhCUMAUBzFHL7aVW9kN/exec";
   // ===========================
@@ -176,7 +176,6 @@
     };
 
     try {
-      // ส่งข้อมูลไปยัง Google Apps Script (ใช้ mode: no-cors เพื่อเลี่ยงติด CORS)
       await fetch(GAS_WEB_APP_URL, {
         method: "POST",
         mode: "no-cors",
@@ -184,7 +183,6 @@
         body: JSON.stringify(payload)
       });
 
-      // ถ้าเปิดในห้องแชท LINE ให้ส่งข้อความสรุปเด้งกลับเข้าแชทอัตโนมัติ
       if (liff.isInClient()) {
         const msg = `รายงานเปิด-ปิดน้ำ\nแปลง: ${plot}\nเวลา: ${startTime} - ${endTime} น. (${durationMinutes} นาที)\nผู้บันทึก: ${userName}${note ? "\nหมายเหตุ: " + note : ""}`;
         await liff.sendMessages([{ type: "text", text: msg }]);
